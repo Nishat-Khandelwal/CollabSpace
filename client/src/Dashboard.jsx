@@ -27,6 +27,8 @@ export default function Dashboard() {
   const [viewMode, setViewMode] = useState("grid");
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [joinInput, setJoinInput] = useState("");
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [newBoardName, setNewBoardName] = useState("");
 
   useEffect(() => {
     if (!username) {
@@ -53,14 +55,23 @@ export default function Dashboard() {
   };
 
   const createBoard = () => {
+    setNewBoardName("");
+    setCreateModalOpen(true);
+  };
+
+  const handleCreateBoard = (e) => {
+    e.preventDefault();
     const roomId = crypto.randomUUID();
+    const trimmedName = newBoardName.trim() || "Untitled Diagram";
     const newBoard = {
       id: roomId,
-      name: "Untitled Diagram",
+      name: trimmedName,
       updatedAt: Date.now(),
     };
     const updated = [newBoard, ...recentBoards.filter((b) => b.id !== roomId)];
     localStorage.setItem("recent_boards", JSON.stringify(updated));
+    setCreateModalOpen(false);
+    setNewBoardName("");
     navigate(`/whiteboard?room=${roomId}`);
   };
 
@@ -436,6 +447,70 @@ export default function Dashboard() {
           </section>
         )}
       </main>
+
+      {/* Create New Board Modal */}
+      {createModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-light-on-surface/40 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setCreateModalOpen(false)}
+        >
+          <article
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md p-6 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col gap-4"
+          >
+            <header className="flex items-center justify-between">
+              <div>
+                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                  New Board
+                </h2>
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Give your board a name before opening the canvas.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCreateModalOpen(false)}
+                aria-label="Close modal"
+                className="p-1 rounded text-light-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </header>
+
+            <form onSubmit={handleCreateBoard} className="flex flex-col gap-4">
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                  Board Name
+                </span>
+                <input
+                  type="text"
+                  autoFocus
+                  value={newBoardName}
+                  onChange={(e) => setNewBoardName(e.target.value)}
+                  placeholder="e.g. System Architecture"
+                  className="w-full px-3.5 py-2.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 font-body text-body-md focus:outline-none focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary"
+                />
+              </label>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCreateModalOpen(false)}
+                  className="px-4 py-2 rounded bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-label text-label-md"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:bg-light-primary-container transition-colors"
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  <span>Create Board</span>
+                </button>
+              </div>
+            </form>
+          </article>
+        </div>
+      )}
 
       {/* Join by Link Modal */}
       {joinModalOpen && (
