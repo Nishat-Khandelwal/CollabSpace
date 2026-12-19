@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import socket, { API_BASE } from "./socket";
 import {
   Pencil, Eraser, Square, Circle as CircleIcon, Triangle, Star,
-  MessageSquare, Send, X, Share2, ArrowLeft, MousePointer2, Mail, Copy, Type, Sparkles, Undo2, Redo2, StickyNote, GitBranch, Moon, Sun, CheckCircle2, PenTool
+  MessageSquare, Send, X, Share2, ArrowLeft, MousePointer2, Mail, Copy, Type, Sparkles, Undo2, Redo2, StickyNote, GitBranch, Moon, Sun, CheckCircle2, PenTool, Wand2
 } from "lucide-react";
 import { useStudioTheme, getInitials } from "./lib/theme";
 import { clsx } from "clsx";
@@ -608,6 +608,127 @@ export default function Whiteboard() {
     setDrawing(true);
   };
 
+  const detectShapeFromPoints = (points) => {
+    if (!points || points.length <= 20) return null;
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let pathLen = 0;
+    for (let i = 0; i < points.length; i++) {
+      if (points[i].x < minX) minX = points[i].x;
+      if (points[i].y < minY) minY = points[i].y;
+      if (points[i].x > maxX) maxX = points[i].x;
+      if (points[i].y > maxY) maxY = points[i].y;
+      if (i > 0) pathLen += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+    }
+
+    const w = maxX - minX;
+    const h = maxY - minY;
+    const first = points[0];
+    const last = points[points.length - 1];
+    const gap = Math.hypot(last.x - first.x, last.y - first.y);
+    const diag = Math.hypot(w, h);
+
+    if (!(gap < diag * 0.25 && w > 30 && h > 30)) return null;
+
+    const rectPerimeter = 2 * (w + h);
+    const circlePerimeter = Math.PI * Math.sqrt((w * w + h * h) / 2);
+    const diffRect = Math.abs(pathLen - rectPerimeter) / rectPerimeter;
+    const diffCircle = Math.abs(pathLen - circlePerimeter) / circlePerimeter;
+
+    let cornerTL = 0, cornerTR = 0, cornerBL = 0, cornerBR = 0;
+    let leftMost = points[0], rightMost = points[0];
+    let topMost = points[0];
+
+    for (const p of points) {
+      const nx = (p.x - minX) / w;
+      const ny = (p.y - minY) / h;
+      if (nx < 0.10 && ny < 0.10) cornerTL = 1;
+      if (nx > 0.90 && ny < 0.10) cornerTR = 1;
+      if (nx < 0.10 && ny > 0.90) cornerBL = 1;
+      if (nx > 0.90 && ny > 0.90) cornerBR = 1;
+
+      if (p.x < leftMost.x) leftMost = p;
+      if (p.x > rightMost.x) rightMost = p;
+      if (p.y < topMost.y) topMost = p;
+    }
+
+    const cornerHits = cornerTL + cornerTR + cornerBL + cornerBR;
+    const leftY = (leftMost.y - minY) / h;
+    const rightY = (rightMost.y - minY) / h;
+    const topX = (topMost.x - minX) / w;
+
+    const step = Math.max(1, Math.floor(points.length / 40));
+    const angles = [];
+    for (let i = step; i < points.length - step; i += step) {
+      const prev = points[i - step];
+      const curr = points[i];
+      const next = points[i + step];
+      const a1 = Math.atan2(curr.y - prev.y, curr.x - prev.x);
+      const a2 = Math.atan2(next.y - curr.y, next.x - curr.x);
+      let diff = Math.abs(a2 - a1);
+      if (diff > Math.PI) diff = 2 * Math.PI - diff;
+      angles.push(diff);
+    }
+
+    const avgAngle = angles.length > 0 ? angles.reduce((a, b) => a + b, 0) / angles.length : 0;
+    const angularVariance = angles.length > 0 ? angles.reduce((s, a) => s + (a - avgAngle) ** 2, 0) / angles.length : 0;
+    const sharpTurns = angles.filter((a) => a > Math.PI / 4).length;
+
+    let recognizedShape = null;
+    if (diffCircle < 0.22 && angularVariance < 0.05 && sharpTurns <= 2 && cornerHits <= 1) {
+      recognizedShape = "circle";
+    } else if (sharpTurns >= 2 && cornerHits <= 2 && cornerTL === 0 && cornerTR === 0 && topX > 0.2 && topX < 0.8 && (cornerBL === 1 || cornerBR === 1 || (leftY >= 0.60 && rightY >= 0.60))) {
+      recognizedShape = "triangle";
+    } else if (cornerHits <= 2 && sharpTurns >= 4 && topX > 0.3 && topX < 0.7 && leftY >= 0.2 && leftY <= 0.6 && rightY >= 0.2 && rightY <= 0.6) {
+      recognizedShape = "star";
+    } else if (cornerHits >= 3 || (cornerHits >= 2 && diffRect < 0.25 && angularVariance > 0.04) || (diffRect < 0.20 && sharpTurns >= 3)) {
+      recognizedShape = "rectangle";
+    }
+
+    if (!recognizedShape) return null;
+    return { shape: recognizedShape, startPos: { x: minX, y: minY }, w, h };
+  };
+
+  const handleAutoShapeCorrect = () => {
+    const lastBrushIndex = [...historyRef.current]
+      .map((item, idx) => ({ item, idx }))
+      .reverse()
+      .find(({ item }) => item.type === "path" && item.tool === "brush")?.idx;
+
+    if (lastBrushIndex === undefined) {
+      setToastMessage("Draw a shape first to auto-correct");
+      setTimeout(() => setToastMessage(""), 3000);
+      return;
+    }
+
+    const lastPath = historyRef.current[lastBrushIndex];
+    const detected = detectShapeFromPoints(lastPath.points);
+
+    if (!detected) {
+      setToastMessage("No recognizable shape detected");
+      setTimeout(() => setToastMessage(""), 3000);
+      return;
+    }
+
+    const newShape = {
+      type: "shape",
+      shape: detected.shape,
+      startPos: detected.startPos,
+      w: detected.w,
+      h: detected.h,
+      color: lastPath.color,
+      size: lastPath.size,
+      tool: "brush",
+      id: crypto.randomUUID(),
+    };
+
+    historyRef.current = historyRef.current.filter((item) => item.id !== lastPath.id);
+    historyRef.current.push(newShape);
+    redrawHistory();
+    setToastMessage(`Auto-corrected to ${detected.shape}!`);
+    setTimeout(() => setToastMessage(""), 3000);
+  };
+
   const stopDrawing = (e) => {
     if (!drawing) return;
 
@@ -623,116 +744,6 @@ export default function Whiteboard() {
     }
 
     if (currentPathRef.current) {
-      // Automatic Shape Recognition
-      const points = currentPathRef.current.points;
-      if (tool === "brush" && points.length > 20) {
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        let pathLen = 0;
-        for (let i = 0; i < points.length; i++) {
-          if (points[i].x < minX) minX = points[i].x;
-          if (points[i].y < minY) minY = points[i].y;
-          if (points[i].x > maxX) maxX = points[i].x;
-          if (points[i].y > maxY) maxY = points[i].y;
-          if (i > 0) pathLen += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-        }
-
-        const w = maxX - minX;
-        const h = maxY - minY;
-        const first = points[0];
-        const last = points[points.length - 1];
-        const gap = Math.hypot(last.x - first.x, last.y - first.y);
-        const diag = Math.hypot(w, h);
-
-        // Check if path is relatively closed and large enough
-        if (gap < diag * 0.25 && w > 30 && h > 30) {
-          const rectPerimeter = 2 * (w + h);
-          const circlePerimeter = Math.PI * Math.sqrt((w * w + h * h) / 2);
-
-          const diffRect = Math.abs(pathLen - rectPerimeter) / rectPerimeter;
-          const diffCircle = Math.abs(pathLen - circlePerimeter) / circlePerimeter;
-
-          let recognizedShape = null;
-
-          // Enhanced shape recognition based on extreme points + angular variance
-          let cornerTL = 0, cornerTR = 0, cornerBL = 0, cornerBR = 0;
-          let leftMost = points[0], rightMost = points[0];
-          let topMost = points[0], bottomMost = points[0];
-
-          for (let p of points) {
-            const nx = (p.x - minX) / w;
-            const ny = (p.y - minY) / h;
-            if (nx < 0.10 && ny < 0.10) cornerTL = 1;
-            if (nx > 0.90 && ny < 0.10) cornerTR = 1;
-            if (nx < 0.10 && ny > 0.90) cornerBL = 1;
-            if (nx > 0.90 && ny > 0.90) cornerBR = 1;
-
-            if (p.x < leftMost.x) leftMost = p;
-            if (p.x > rightMost.x) rightMost = p;
-            if (p.y < topMost.y) topMost = p;
-            if (p.y > bottomMost.y) bottomMost = p;
-          }
-
-          const cornerHits = cornerTL + cornerTR + cornerBL + cornerBR;
-          const leftY = (leftMost.y - minY) / h;
-          const rightY = (rightMost.y - minY) / h;
-          const topX = (topMost.x - minX) / w;
-
-          // Angular variance: measures how sharply direction changes along the path
-          // Rectangles have sudden 90° turns → high variance; circles are smooth → low variance
-          const step = Math.max(1, Math.floor(points.length / 40));
-          const angles = [];
-          for (let i = step; i < points.length - step; i += step) {
-            const prev = points[i - step];
-            const curr = points[i];
-            const next = points[i + step];
-            const a1 = Math.atan2(curr.y - prev.y, curr.x - prev.x);
-            const a2 = Math.atan2(next.y - curr.y, next.x - curr.x);
-            let diff = Math.abs(a2 - a1);
-            if (diff > Math.PI) diff = 2 * Math.PI - diff;
-            angles.push(diff);
-          }
-          const avgAngle = angles.length > 0 ? angles.reduce((a, b) => a + b, 0) / angles.length : 0;
-          const angularVariance = angles.length > 0 ? angles.reduce((s, a) => s + (a - avgAngle) ** 2, 0) / angles.length : 0;
-
-          // Count sharp turns (> 45°) — rectangles typically have 4 sharp corners
-          const sharpTurns = angles.filter(a => a > Math.PI / 4).length;
-
-          // Prioritized shape recognition
-          if (diffCircle < 0.22 && angularVariance < 0.05 && sharpTurns <= 2 && cornerHits <= 1) {
-            recognizedShape = "circle";
-          } else if (sharpTurns >= 2 && cornerHits <= 2 && cornerTL === 0 && cornerTR === 0 && topX > 0.2 && topX < 0.8 && (cornerBL === 1 || cornerBR === 1 || (leftY >= 0.60 && rightY >= 0.60))) {
-            recognizedShape = "triangle";
-          } else if (cornerHits <= 2 && sharpTurns >= 4 && topX > 0.3 && topX < 0.7 && leftY >= 0.2 && leftY <= 0.6 && rightY >= 0.2 && rightY <= 0.6) {
-            recognizedShape = "star";
-          } else if (cornerHits >= 3 || (cornerHits >= 2 && diffRect < 0.25 && angularVariance > 0.04) || (diffRect < 0.20 && sharpTurns >= 3)) {
-            recognizedShape = "rectangle";
-          }
-
-          if (recognizedShape) {
-            const currentId = currentPathRef.current.id;
-            const strokeColor = currentPathRef.current.color;
-            const strokeSize = currentPathRef.current.size;
-
-            // Re-render over existing paths cleanly
-            setTimeout(() => {
-              historyRef.current = historyRef.current.filter(item => item.id !== currentId);
-              historyRef.current.push({
-                type: "shape",
-                shape: recognizedShape,
-                startPos: { x: minX, y: minY },
-                w, h,
-                color: strokeColor,
-                size: strokeSize,
-                tool: "brush",
-                id: crypto.randomUUID()
-              });
-              redrawHistory();
-              setToastMessage(`Auto-corrected to ${recognizedShape}!`);
-              setTimeout(() => setToastMessage(""), 3000);
-            }, 10);
-          }
-        }
-      }
       currentPathRef.current = null;
     }
 
@@ -1510,6 +1521,16 @@ export default function Whiteboard() {
           >
             <GitBranch size={16} className={tool === "uml" || isUmlPanelOpen ? "" : "text-light-primary dark:text-dark-primary"} />
             <span>UML</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleAutoShapeCorrect}
+            title="Auto shape correct last drawn stroke"
+            className="inline-flex items-center gap-1.5 px-2.5 h-9 rounded font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-state-change"
+          >
+            <Wand2 size={16} className="text-light-secondary dark:text-dark-secondary" aria-hidden="true" />
+            <span>Auto Shape</span>
           </button>
 
           <div className="h-5 w-px bg-light-outline-variant dark:bg-dark-outline-variant mx-1" />
