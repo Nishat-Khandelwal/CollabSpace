@@ -77,6 +77,7 @@ export default function Dashboard() {
     const updated = recentBoards.filter((b) => b.id !== roomId);
     setRecentBoards(updated);
     localStorage.setItem("recent_boards", JSON.stringify(updated));
+    localStorage.removeItem(`collab_board_history_${roomId}`);
   };
 
   const handleJoinByLink = (e) => {

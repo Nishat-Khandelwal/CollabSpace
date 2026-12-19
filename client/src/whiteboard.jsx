@@ -96,6 +96,7 @@ export default function Whiteboard() {
   const [cursors, setCursors] = useState({});
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerOpenRef = useRef(false);
   const [activeTab, setActiveTab] = useState("chat");
   const [messages, setMessages] = useState([]);
   const [chatInput, setChatInput] = useState("");
@@ -104,6 +105,31 @@ export default function Whiteboard() {
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [shareEmail, setShareEmail] = useState("");
   const [shareLoading, setShareLoading] = useState(false);
+
+  const boardStorageKey = `collab_board_history_${roomId}`;
+
+  const saveBoardHistory = useCallback(() => {
+    try {
+      localStorage.setItem(boardStorageKey, JSON.stringify(historyRef.current));
+    } catch (err) {
+      console.warn("Could not save board history locally:", err);
+    }
+  }, [boardStorageKey]);
+
+  const loadBoardHistory = useCallback(() => {
+    try {
+      const saved = localStorage.getItem(boardStorageKey);
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, [boardStorageKey]);
+
+  useEffect(() => {
+    drawerOpenRef.current = drawerOpen;
+  }, [drawerOpen]);
 
   useEffect(() => {
     if (!username) {
@@ -118,6 +144,28 @@ export default function Whiteboard() {
       localStorage.setItem("recent_boards", JSON.stringify([newBoard, ...parsed]));
     }
 
+    const resizeCanvas = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const ctx = canvas.getContext("2d");
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctxRef.current = ctx;
+
+      if (historyRef.current.length > 0) {
+        redrawHistory(false);
+      }
+    };
+
+    // Load saved board history immediately so solo rooms persist across navigation
+    historyRef.current = loadBoardHistory();
+    redoStackRef.current = [];
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+
     socket.connect();
     socket.emit("joinRoom", { roomId, username });
     socket.emit("requestSync");
@@ -129,25 +177,13 @@ export default function Whiteboard() {
     });
 
     socket.on("initBoard", (history) => {
-      historyRef.current = history;
-      redoStackRef.current = [];
-      redrawHistory(false);
+      if (Array.isArray(history) && history.length > 0) {
+        historyRef.current = history;
+        redoStackRef.current = [];
+        saveBoardHistory();
+        redrawHistory(false);
+      }
     });
-
-    const resizeCanvas = () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-
-      const ctx = canvas.getContext("2d");
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctxRef.current = ctx;
-    };
-
-    resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
 
     socket.on("beginPath", ({ id, x, y, color, size, tool }) => {
       const newPath = { type: "path", tool, color, size, points: [{ x, y }], id };
@@ -234,6 +270,7 @@ export default function Whiteboard() {
     socket.on("clearBoard", () => {
       historyRef.current = [];
       remotePathsRef.current = {};
+      saveBoardHistory();
       const canvas = canvasRef.current;
       const ctx = ctxRef.current;
       if (canvas && ctx) {
@@ -263,7 +300,7 @@ export default function Whiteboard() {
 
     socket.on("chatMessage", (msg) => {
       setMessages(prev => [...prev, msg]);
-      if (!drawerOpen) {
+      if (!drawerOpenRef.current) {
         setUnreadCount(prev => prev + 1);
       }
     });
@@ -328,7 +365,10 @@ export default function Whiteboard() {
     });
 
     return () => {
+      saveBoardHistory();
       window.removeEventListener("resize", resizeCanvas);
+      socket.off("provideSync");
+      socket.off("initBoard");
       socket.off("beginPath");
       socket.off("draw");
       socket.off("drawShape");
@@ -341,9 +381,10 @@ export default function Whiteboard() {
       socket.off("userLeft");
       socket.off("chatMessage");
       socket.off("aiResponse");
+      socket.off("aiShapeCorrection");
       socket.disconnect();
     };
-  }, [roomId, username, navigate, drawerOpen]);
+  }, [roomId, username, navigate, location.pathname, location.search, loadBoardHistory, saveBoardHistory]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -516,6 +557,7 @@ export default function Whiteboard() {
         }
         historyRef.current.push(umlItem);
         redoStackRef.current = [];
+        saveBoardHistory();
         renderItem(umlItem);
         socket.emit("drawUml", umlItem);
         if (umlMode === "class") {
@@ -745,6 +787,7 @@ export default function Whiteboard() {
 
     if (currentPathRef.current) {
       currentPathRef.current = null;
+      saveBoardHistory();
     }
 
     if ((tool === "text" || tool === "sticky") && startPos) {
@@ -797,6 +840,7 @@ export default function Whiteboard() {
       const shapeData = { shape, startPos, w, h, color, size, tool, id: crypto.randomUUID() };
       historyRef.current.push({ type: "shape", ...shapeData });
       redoStackRef.current = [];
+      saveBoardHistory();
       socket.emit("drawShape", shapeData);
       setCurrPos(null);
     }
@@ -850,6 +894,7 @@ export default function Whiteboard() {
 
       historyRef.current.push({ type: "text", ...textData });
       redoStackRef.current = [];
+      saveBoardHistory();
       socket.emit("drawText", textData);
     }
     setActiveTextBox(null);
@@ -917,6 +962,7 @@ export default function Whiteboard() {
 
     // Take a snapshot so mutations during iteration can't cause ghost items
     const snapshot = [...historyRef.current];
+    saveBoardHistory();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     snapshot.forEach(item => renderItem(item));
@@ -953,6 +999,7 @@ export default function Whiteboard() {
     redoStackRef.current = [];
     remotePathsRef.current = {};
     currentPathRef.current = null;
+    saveBoardHistory();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     socket.emit("clearBoard");
   };
