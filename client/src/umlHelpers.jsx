@@ -1,7 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { X, GitBranch } from "lucide-react";
+import { X, GitBranch, Search } from "lucide-react";
 
 function cn(...inputs) {
   return twMerge(clsx(inputs));
@@ -414,81 +414,192 @@ export function UmlPanel({
   onOpenClassModal,
   onClose,
 }) {
+  const [umlSearch, setUmlSearch] = useState("");
   if (!isOpen) return null;
 
+  const currentElements = (UML_ELEMENTS[umlActiveTab] || []).filter((el) =>
+    !umlSearch.trim()
+      ? true
+      : el.label.toLowerCase().includes(umlSearch.trim().toLowerCase())
+  );
+
   return (
-    <div
-      className="absolute bottom-28 left-1/2 -translate-x-1/2 z-40 bg-white border border-gray-200 rounded-2xl shadow-2xl overflow-hidden select-none"
-      style={{ width: "560px" }}
+    <section
+      aria-label="UML Diagram Library"
+      className="absolute bottom-36 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg shadow-xl overflow-hidden select-none flex flex-col"
       onMouseDown={(e) => e.stopPropagation()}
       onMouseUp={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100 bg-gradient-to-r from-indigo-50 to-white">
-        <div className="flex items-center gap-2">
-          <GitBranch size={16} className="text-indigo-600" />
-          <span className="text-sm font-bold text-gray-800">UML Diagrams</span>
+      <header className="px-5 py-3.5 bg-light-surface-container-low dark:bg-dark-surface-container border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shadow-sm">
+            <GitBranch size={16} aria-hidden="true" />
+          </div>
+          <div className="flex flex-col">
+            <h2 className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">
+              UML Diagram Library
+            </h2>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Select an element or template, then click canvas to place
+            </p>
+          </div>
         </div>
         <button
+          type="button"
           onClick={onClose}
-          className="text-gray-400 hover:text-black hover:bg-gray-100 p-1.5 rounded-lg transition-colors"
+          aria-label="Close library drawer"
+          className="p-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors"
         >
-          <X size={14} />
+          <X size={16} aria-hidden="true" />
         </button>
-      </div>
+      </header>
 
-      {/* Tabs */}
-      <div className="flex gap-1 px-3 pt-2 border-b border-gray-100 overflow-x-auto custom-scrollbar">
-        {Object.entries(UML_TAB_LABELS).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setUmlActiveTab(key)}
-            className={cn(
-              "px-3 py-2 text-xs font-bold rounded-t-lg transition-all whitespace-nowrap",
-              umlActiveTab === key
-                ? "bg-indigo-50 text-indigo-700 border-b-2 border-indigo-500"
-                : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"
-            )}
-          >
-            {label}
-          </button>
-        ))}
+      {/* Search & Category Tabs */}
+      <div className="px-5 pt-3.5 pb-3 border-b border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3">
+        <div className="relative flex items-center">
+          <Search
+            size={15}
+            className="text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3 pointer-events-none"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={umlSearch}
+            onChange={(e) => setUmlSearch(e.target.value)}
+            placeholder="Filter UML shapes..."
+            aria-label="Filter UML shapes"
+            className="w-full pl-9 pr-3 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 font-body text-body-sm focus:bg-light-surface-container-lowest dark:focus:bg-dark-surface-container-high focus:border-light-primary dark:focus:border-dark-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-light-primary"
+          />
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="UML diagram types"
+          className="flex flex-wrap items-center gap-1 bg-light-surface-container-low dark:bg-dark-surface-container p-1 rounded"
+        >
+          {Object.entries(UML_TAB_LABELS).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={umlActiveTab === key}
+              onClick={() => setUmlActiveTab(key)}
+              className={cn(
+                "px-3 py-1 rounded-sm font-label text-label-md transition-colors whitespace-nowrap",
+                umlActiveTab === key
+                  ? "bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary shadow-sm"
+                  : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Elements Grid */}
-      <div className="p-4 grid grid-cols-5 gap-2 min-h-[100px]">
-        {(UML_ELEMENTS[umlActiveTab] || []).map((el) => (
-          <button
-            key={el.type}
-            onClick={() => {
-              if (el.type === "class") {
-                onOpenClassModal();
-              } else {
-                onSelectElement(el.type, { name: el.label });
-              }
-            }}
-            className={cn(
-              "flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all duration-150",
-              umlMode === el.type
-                ? "border-indigo-500 bg-indigo-50 shadow-sm"
-                : "border-transparent hover:bg-gray-50 hover:border-gray-200"
-            )}
-          >
-            <UmlPreview type={el.type} />
-            <span className="text-[10px] font-bold text-gray-500">{el.label}</span>
-          </button>
-        ))}
+      <div className="p-4 flex flex-col gap-4 max-h-72 overflow-y-auto custom-scrollbar">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+          {currentElements.map((el) => (
+            <button
+              key={el.type}
+              type="button"
+              onClick={() => {
+                if (el.type === "class") {
+                  onOpenClassModal();
+                } else {
+                  onSelectElement(el.type, { name: el.label });
+                }
+              }}
+              className={cn(
+                "flex flex-col items-center gap-1.5 p-2.5 rounded border transition-all duration-state-change",
+                umlMode === el.type
+                  ? "border-light-primary dark:border-dark-primary bg-light-primary/10 dark:bg-dark-primary/15 shadow-sm"
+                  : "border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container hover:border-light-primary dark:hover:border-dark-primary hover:bg-light-surface-container-lowest dark:hover:bg-dark-surface-container-high"
+              )}
+            >
+              <UmlPreview type={el.type} />
+              <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                {el.label}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        {/* Quick Class Templates */}
+        {umlActiveTab === "class" && !umlSearch.trim() && (
+          <div className="flex flex-col gap-2 pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <div className="flex items-center justify-between">
+              <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                Class Templates
+              </span>
+              <span className="font-label text-label-sm text-light-secondary dark:text-dark-secondary">
+                Pre-filled
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() =>
+                  onSelectElement("class", {
+                    name: "OrderService",
+                    attributes: ["- orderId: UUID", "- status: OrderState"],
+                    methods: ["+ createOrder(cart): Order"],
+                  })
+                }
+                className="text-left p-2.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary dark:hover:border-dark-primary transition-colors"
+              >
+                <div className="flex items-center justify-between pb-1 mb-1 border-b border-light-outline-variant dark:border-dark-outline-variant">
+                  <span className="font-mono text-mono-sm text-light-primary dark:text-dark-primary">
+                    &lt;&lt;service&gt;&gt;
+                  </span>
+                  <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                    OrderService
+                  </span>
+                </div>
+                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block truncate">
+                  + createOrder(cart): Order
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onSelectElement("class", {
+                    name: "UserRepo<T>",
+                    attributes: ["- dbPool: Pool"],
+                    methods: ["+ findById(id): Promise<T>"],
+                  })
+                }
+                className="text-left p-2.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-primary dark:hover:border-dark-primary transition-colors"
+              >
+                <div className="flex items-center justify-between pb-1 mb-1 border-b border-light-outline-variant dark:border-dark-outline-variant">
+                  <span className="font-mono text-mono-sm text-light-secondary dark:text-dark-secondary">
+                    &lt;&lt;repository&gt;&gt;
+                  </span>
+                  <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                    UserRepo&lt;T&gt;
+                  </span>
+                </div>
+                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant block truncate">
+                  + findById(id): Promise&lt;T&gt;
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Active placement indicator */}
       {umlMode && (
-        <div className="px-4 pb-3 flex items-center gap-2 text-xs text-indigo-600 font-medium">
-          <div className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
+        <div className="px-5 py-2.5 bg-light-surface-container-low dark:bg-dark-surface-container border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-2 font-label text-label-sm text-light-secondary dark:text-dark-secondary">
+          <span className="w-2 h-2 rounded-full bg-light-secondary dark:bg-dark-secondary animate-pulse" />
           Click anywhere on the canvas to place
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -501,20 +612,26 @@ export function UmlClassModal({ data, onChange, onPlace, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-light-on-surface/40 backdrop-blur-sm px-4"
       onMouseDown={(e) => e.stopPropagation()}
       onMouseUp={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="bg-white max-w-sm w-full rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+      <div className="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant max-w-sm w-full rounded-lg shadow-xl overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-5 py-4 flex items-center justify-between border-b border-gray-100 bg-gradient-to-r from-indigo-50 to-white">
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            <GitBranch size={18} className="text-indigo-600" /> Configure Class
+        <div className="px-5 py-4 flex items-center justify-between border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container">
+          <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface flex items-center gap-2">
+            <GitBranch
+              size={18}
+              className="text-light-primary dark:text-dark-primary"
+            />
+            Configure Class
           </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-gray-400 hover:text-black hover:bg-gray-100 p-2 rounded-xl transition-colors"
+            aria-label="Close modal"
+            className="text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high p-1.5 rounded transition-colors"
           >
             <X size={18} />
           </button>
@@ -523,20 +640,22 @@ export function UmlClassModal({ data, onChange, onPlace, onClose }) {
         {/* Form */}
         <div className="p-5 space-y-4">
           <div>
-            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">
+            <label className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface block mb-1.5">
               Class Name
             </label>
             <input
               type="text"
               value={data.name}
               onChange={(e) => onChange({ ...data, name: e.target.value })}
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all text-black"
+              className="w-full px-3 py-2 bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary focus:border-light-primary transition-all"
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">
+            <label className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface block mb-1.5">
               Attributes{" "}
-              <span className="text-gray-400 font-normal">(one per line)</span>
+              <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant font-normal">
+                (one per line)
+              </span>
             </label>
             <textarea
               rows={3}
@@ -544,13 +663,15 @@ export function UmlClassModal({ data, onChange, onPlace, onClose }) {
               onChange={(e) =>
                 onChange({ ...data, attributes: e.target.value.split("\n") })
               }
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all resize-none text-black"
+              className="w-full px-3 py-2 bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary focus:border-light-primary transition-all resize-none"
             />
           </div>
           <div>
-            <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">
+            <label className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface block mb-1.5">
               Methods{" "}
-              <span className="text-gray-400 font-normal">(one per line)</span>
+              <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant font-normal">
+                (one per line)
+              </span>
             </label>
             <textarea
               rows={3}
@@ -558,7 +679,7 @@ export function UmlClassModal({ data, onChange, onPlace, onClose }) {
               onChange={(e) =>
                 onChange({ ...data, methods: e.target.value.split("\n") })
               }
-              className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 transition-all resize-none text-black"
+              className="w-full px-3 py-2 bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant rounded font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary focus:border-light-primary transition-all resize-none"
             />
           </div>
         </div>
@@ -566,14 +687,16 @@ export function UmlClassModal({ data, onChange, onPlace, onClose }) {
         {/* Actions */}
         <div className="px-5 pb-5 flex gap-2">
           <button
+            type="button"
             onClick={onClose}
-            className="flex-1 py-2.5 text-sm font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl transition-colors"
+            className="flex-1 py-2.5 font-label text-label-md text-light-on-surface dark:text-dark-on-surface bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high rounded transition-colors"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={onPlace}
-            className="flex-1 py-2.5 text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md transition-all"
+            className="flex-1 py-2.5 font-label text-label-md text-light-on-primary dark:text-dark-on-primary bg-light-primary dark:bg-dark-primary hover:bg-light-primary-container dark:hover:opacity-90 rounded shadow-sm transition-all"
           >
             Place on Canvas
           </button>

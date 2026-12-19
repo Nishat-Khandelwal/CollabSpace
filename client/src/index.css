@@ -4,22 +4,41 @@
 
 @layer base {
   body {
-    @apply bg-white text-black font-sans antialiased;
+    @apply bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased selection:bg-light-primary-container selection:text-light-on-primary;
   }
 }
 
+.canvas-dot-grid {
+  background-image: radial-gradient(rgba(26, 27, 35, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.dark .canvas-dot-grid {
+  background-image: radial-gradient(rgba(226, 225, 237, 0.14) 1px, transparent 1px);
+}
+
+.thumb-dot-grid {
+  background-image: radial-gradient(rgba(26, 27, 35, 0.14) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.dark .thumb-dot-grid {
+  background-image: radial-gradient(rgba(226, 225, 237, 0.14) 1px, transparent 1px);
+}
+
 .bg-dot-pattern {
-  background-image: radial-gradient(rgba(0, 0, 0, 0.1) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(26, 27, 35, 0.12) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
 .bg-dot-pattern-small {
-  background-image: radial-gradient(rgba(0, 0, 0, 0.05) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(26, 27, 35, 0.08) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
@@ -27,12 +46,20 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.1);
+  background: rgba(67, 70, 85, 0.25);
   border-radius: 10px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.2);
+  background: rgba(67, 70, 85, 0.45);
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(196, 197, 215, 0.25);
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(196, 197, 215, 0.45);
 }
 
 .cursor-pencil {

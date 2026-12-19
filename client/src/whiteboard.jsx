@@ -3,8 +3,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 import socket, { API_BASE } from "./socket";
 import {
   Pencil, Eraser, Square, Circle as CircleIcon, Triangle, Star,
-  MessageSquare, Users, Send, X, Share2, ArrowLeft, MousePointer2, Mail, Copy, Type, Bot, Undo2, Redo2, StickyNote, GitBranch
+  MessageSquare, Send, X, Share2, ArrowLeft, MousePointer2, Mail, Copy, Type, Sparkles, Undo2, Redo2, StickyNote, GitBranch, Moon, Sun, CheckCircle2, PenTool
 } from "lucide-react";
+import { useStudioTheme, getInitials } from "./lib/theme";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { UmlPanel, UmlClassModal, renderUmlItem, UML_DEFAULTS } from "./umlHelpers";
@@ -72,7 +73,7 @@ export default function Whiteboard() {
   }, [aiMessages, isAiOpen]);
 
   const [drawing, setDrawing] = useState(false);
-  const [color, setColor] = useState("#000000"); // Default to black for white bg
+  const [color, setColor] = useState("#0037B0"); // Precision Cobalt default
   const [size, setSize] = useState(3);
   const [tool, setTool] = useState("brush");
   const [shape, setShape] = useState(null);
@@ -84,6 +85,8 @@ export default function Whiteboard() {
   const [dragOffset, setDragOffset] = useState({x: 0, y: 0});
 
   const [isUmlPanelOpen, setIsUmlPanelOpen] = useState(false);
+  const [isShapesOpen, setIsShapesOpen] = useState(false);
+  const { isDark, toggleTheme } = useStudioTheme();
   const [umlMode, setUmlMode] = useState(null);
   const [umlConfig, setUmlConfig] = useState(null);
   const [umlActiveTab, setUmlActiveTab] = useState("class");
@@ -994,14 +997,21 @@ export default function Whiteboard() {
     setAiInput("");
   };
 
-  return (
-    <div className="h-screen w-screen overflow-hidden bg-slate-50 text-black relative font-sans selection:bg-blue-100 selection:text-blue-900">
+  const boardName = (() => {
+    try {
+      const saved = localStorage.getItem("recent_boards");
+      const parsed = saved ? JSON.parse(saved) : [];
+      const found = parsed.find((b) => b.id === roomId);
+      return found?.name || "Untitled Diagram";
+    } catch {
+      return "Untitled Diagram";
+    }
+  })();
 
-      {/* Light mode dotted grid background */}
-      <div
-        className="absolute inset-0 pointer-events-none opacity-40"
-        style={{ backgroundImage: `radial-gradient(rgba(0,0,0,0.1) 1px, transparent 1px)`, backgroundSize: '32px 32px' }}
-      />
+  const shortRoomId = roomId.slice(0, 8);
+
+  return (
+    <div className="h-screen w-screen overflow-hidden canvas-dot-grid bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface relative font-body selection:bg-light-primary-container selection:text-light-on-primary">
 
       {/* Canvas */}
       <canvas
@@ -1090,7 +1100,7 @@ export default function Whiteboard() {
         <>
           {/* Text Box Options Menu */}
           <div
-            className="absolute z-50 flex items-center gap-3 bg-white border border-gray-200 shadow-xl rounded-xl p-2 animate-in fade-in zoom-in duration-200"
+            className="absolute z-50 flex items-center gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl rounded-md p-2.5"
             style={{
               left: activeTextBox.x,
               top: Math.max(10, activeTextBox.y - 85),
@@ -1100,8 +1110,8 @@ export default function Whiteboard() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex flex-col">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 px-1">Color</span>
-              <div className="relative w-8 h-8 rounded-full border border-gray-300 shadow-sm cursor-pointer mx-auto" style={{ backgroundColor: activeTextBox.color }}>
+              <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider mb-1 px-1">Color</span>
+              <div className="relative w-7 h-7 rounded-full border border-light-outline-variant dark:border-dark-outline-variant shadow-sm cursor-pointer mx-auto" style={{ backgroundColor: activeTextBox.color }}>
                 <input
                   type="color"
                   value={activeTextBox.color}
@@ -1111,10 +1121,10 @@ export default function Whiteboard() {
               </div>
             </div>
 
-            <div className="h-8 w-[1px] bg-gray-200" />
+            <div className="h-8 w-px bg-light-outline-variant dark:bg-dark-outline-variant" />
 
             <div className="flex flex-col">
-              <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 px-1">Size</span>
+              <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider mb-1 px-1">Size</span>
               <div className="flex items-center gap-2 px-1">
                 <input
                   type="range"
@@ -1122,18 +1132,18 @@ export default function Whiteboard() {
                   max="96"
                   value={activeTextBox.fontSize}
                   onChange={(e) => setActiveTextBox({ ...activeTextBox, fontSize: Number(e.target.value) })}
-                  className="w-24 accent-blue-600 cursor-pointer h-2 bg-gray-200 rounded-full appearance-none outline-none"
+                  className="w-24 accent-light-primary dark:accent-dark-primary cursor-pointer h-1.5 bg-light-surface-container-high dark:bg-dark-surface-container-high rounded-full appearance-none outline-none"
                 />
-                <span className="text-sm font-bold w-6 text-center text-gray-700">{activeTextBox.fontSize}</span>
+                <span className="font-mono text-mono-sm w-8 text-center text-light-on-surface dark:text-dark-on-surface tabular-nums">{activeTextBox.fontSize}</span>
               </div>
             </div>
 
             {activeTextBox.isSticky && (
                <>
-                 <div className="h-8 w-[1px] bg-gray-200" />
+                 <div className="h-8 w-px bg-light-outline-variant dark:bg-dark-outline-variant" />
                  <div className="flex flex-col">
-                   <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1 px-1">Note Base</span>
-                   <div className="relative w-8 h-8 rounded-md border border-gray-300 shadow-sm cursor-pointer mx-auto" style={{ backgroundColor: activeTextBox.bg }}>
+                   <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant uppercase tracking-wider mb-1 px-1">Note Base</span>
+                   <div className="relative w-7 h-7 rounded border border-light-outline-variant dark:border-dark-outline-variant shadow-sm cursor-pointer mx-auto" style={{ backgroundColor: activeTextBox.bg }}>
                      <input
                        type="color"
                        value={activeTextBox.bg}
@@ -1145,10 +1155,10 @@ export default function Whiteboard() {
                </>
             )}
 
-            <div className="h-8 w-[1px] bg-gray-200" />
+            <div className="h-8 w-px bg-light-outline-variant dark:bg-dark-outline-variant" />
             <button
               onClick={() => finalizeText()}
-              className="bg-black text-white text-sm font-bold px-5 py-2 rounded-lg hover:bg-gray-800 transition-colors shadow-md ml-1"
+              className="bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md px-4 py-1.5 rounded hover:bg-light-primary-container transition-colors shadow-sm"
             >
               Done
             </button>
@@ -1166,7 +1176,7 @@ export default function Whiteboard() {
               color: activeTextBox.color,
               backgroundColor: activeTextBox.bg || "transparent",
               fontSize: `${activeTextBox.fontSize}px`,
-              fontFamily: "sans-serif",
+              fontFamily: "Instrument Sans, sans-serif",
               border: activeTextBox.isSticky ? "none" : `2px dashed ${activeTextBox.color}`,
               boxShadow: activeTextBox.isSticky ? "0 4px 10px rgba(0,0,0,0.15)" : "0 0 0 2px rgba(255,255,255,0.5)",
               padding: "4px",
@@ -1192,157 +1202,415 @@ export default function Whiteboard() {
       {Object.entries(cursors).map(([id, cur]) => (
         <div
           key={id}
-          className="absolute z-20 pointer-events-none transition-transform duration-75 ease-linear flex flex-col items-center"
+          className="absolute z-20 pointer-events-none transition-transform duration-75 ease-linear flex items-center gap-1"
           style={{ transform: `translate(${cur.x}px, ${cur.y}px)` }}
         >
-          <MousePointer2 className="w-5 h-5 absolute -top-1 -left-1 text-black fill-black drop-shadow-md" />
-          <div className="bg-black/90 text-white text-[10px] font-bold px-2 py-0.5 rounded mt-5 whitespace-nowrap shadow-sm tracking-wide">
+          <MousePointer2 className="w-4 h-4 text-light-secondary dark:text-dark-secondary fill-current drop-shadow-sm" />
+          <div className="bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary font-label text-label-sm px-2 py-0.5 rounded-full whitespace-nowrap shadow-sm">
             {cur.username}
           </div>
         </div>
       ))}
 
-      {/* Top Floating Action Bar */}
-      <div className="absolute top-6 left-6 z-30 flex items-center gap-3">
-        <button
-          onClick={() => navigate("/dashboard")}
-          className="bg-white hover:bg-gray-50 border border-gray-200 text-gray-800 px-4 py-2.5 rounded-xl shadow-md flex items-center gap-2 transition-all duration-200"
-        >
-          <ArrowLeft size={18} />
-          <span className="text-sm font-bold">Projects</span>
-        </button>
-      </div>
-
-      <div className="absolute top-6 right-6 z-30 flex items-center gap-3">
-        {roomUsers.length > 1 && (
+      {/* Top HUD Bar */}
+      <header className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between gap-4 p-4 sm:p-6 pointer-events-none">
+        {/* Top-Left: Navigation & Board Identity Pill */}
+        <div className="pointer-events-auto flex items-center gap-2 bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-1.5 shadow-sm">
           <button
-            onClick={() => setDrawerOpen(!drawerOpen)}
-            className="bg-white hover:bg-gray-50 border border-gray-200 text-gray-800 px-4 py-2.5 rounded-xl shadow-md flex items-center gap-2 transition-all duration-200 relative group"
+            type="button"
+            onClick={() => navigate("/dashboard")}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change"
           >
-            <MessageSquare size={18} />
-            <span className="text-sm font-bold">Chat</span>
+            <ArrowLeft size={16} className="text-light-on-surface-variant dark:text-dark-on-surface-variant" />
+            <span className="font-label text-label-md">Boards</span>
+          </button>
+
+          <div className="h-5 w-px bg-light-outline-variant dark:bg-dark-outline-variant" />
+
+          <div className="hidden sm:flex items-center gap-2.5 px-2">
+            <div className="w-6 h-6 rounded-sm bg-light-primary dark:bg-dark-primary flex items-center justify-center text-light-on-primary dark:text-dark-on-primary">
+              <PenTool size={13} aria-hidden="true" />
+            </div>
+            <div className="flex flex-col">
+              <h1 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface leading-tight max-w-[180px] truncate">
+                {boardName}
+              </h1>
+              <div className="flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-light-secondary dark:bg-dark-secondary" aria-hidden="true" />
+                <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  Synced · Room {shortRoomId}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Top-Center: Non-colliding Toast Notification */}
+        {toastMessage && (
+          <div
+            role="status"
+            className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-full bg-light-inverse-surface dark:bg-dark-inverse-surface text-light-inverse-on-surface dark:text-dark-inverse-on-surface shadow-md border border-light-outline-variant/20"
+          >
+            <CheckCircle2 size={16} className="text-success shrink-0" aria-hidden="true" />
+            <span className="font-label text-label-md">{toastMessage}</span>
+          </div>
+        )}
+
+        {/* Top-Right: Presence Stack & Collaboration Controls */}
+        <div className="pointer-events-auto flex items-center gap-2 bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-1.5 shadow-sm">
+          {/* Collaborator Avatar Stack */}
+          {roomUsers.length > 0 && (
+            <>
+              <div className="hidden md:flex items-center gap-1.5 px-2" aria-label="Active collaborators">
+                {roomUsers.slice(0, 4).map((u, idx) => {
+                  const isIdle = u.status === "idle";
+                  return (
+                    <div
+                      key={u.id}
+                      title={`${u.username} (${isIdle ? "Away" : "Active"})`}
+                      className={cn(
+                        "relative inline-flex items-center justify-center w-8 h-8 rounded-full ring-2 ring-light-surface-container-lowest dark:ring-dark-surface-container-low font-label text-label-sm",
+                        idx % 2 === 0
+                          ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
+                          : "bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary"
+                      )}
+                    >
+                      {getInitials(u.username)}
+                      <span
+                        className={cn(
+                          "absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-light-surface-container-lowest dark:ring-dark-surface-container-low",
+                          isIdle ? "bg-warning" : "bg-success"
+                        )}
+                      />
+                    </div>
+                  );
+                })}
+                {roomUsers.length > 4 && (
+                  <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant px-1 tabular-nums">
+                    +{roomUsers.length - 4}
+                  </span>
+                )}
+              </div>
+              <div className="hidden md:block h-5 w-px bg-light-outline-variant dark:bg-dark-outline-variant" />
+            </>
+          )}
+
+          {/* Persistent Chat Toggle */}
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(!drawerOpen)}
+            className={cn(
+              "relative inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded transition-colors duration-state-change",
+              drawerOpen
+                ? "bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary"
+                : "text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
+            )}
+          >
+            <MessageSquare size={16} className="text-light-on-surface-variant dark:text-dark-on-surface-variant" />
+            <span className="font-label text-label-md">Chat</span>
             {unreadCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 bg-blue-500 text-white text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full animate-bounce shadow-md">
-                {unreadCount > 9 ? '9+' : unreadCount}
+              <span className="inline-flex items-center justify-center min-w-5 h-5 px-1 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm tabular-nums">
+                {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
           </button>
+
+          {/* AI Assistant Toggle */}
+          <button
+            type="button"
+            onClick={() => setIsAiOpen((prev) => !prev)}
+            className={cn(
+              "inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary hover:opacity-90 transition-opacity duration-state-change",
+              isAiOpen && "ring-2 ring-light-secondary dark:ring-dark-secondary ring-offset-1"
+            )}
+          >
+            <Sparkles size={16} aria-hidden="true" />
+            <span className="font-label text-label-md">Ask AI</span>
+          </button>
+
+          {/* Primary Share Action */}
+          <button
+            type="button"
+            onClick={() => setIsShareModalOpen(true)}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:bg-light-primary-container transition-colors duration-state-change shadow-sm"
+          >
+            <Share2 size={15} aria-hidden="true" />
+            <span className="font-label text-label-md">Share</span>
+          </button>
+
+          {/* Theme Toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Toggle studio theme"
+            className="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change"
+          >
+            {isDark ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Bottom Centered Two-Tier Floating Dock */}
+      <footer className="absolute bottom-0 left-0 right-0 z-30 flex flex-col items-center gap-2.5 p-4 sm:p-5 pointer-events-none select-none touch-none">
+        {/* Click-to-Open Shapes Popover */}
+        {isShapesOpen && (
+          <div className="pointer-events-auto bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-2 shadow-xl flex items-center gap-1.5">
+            <ShapeButton
+              icon={<Square size={18} />}
+              label="Rectangle"
+              active={tool === "shape" && shape === "rectangle"}
+              onClick={() => {
+                setTool("shape");
+                setShape("rectangle");
+                setIsShapesOpen(false);
+              }}
+            />
+            <ShapeButton
+              icon={<CircleIcon size={18} />}
+              label="Circle"
+              active={tool === "shape" && shape === "circle"}
+              onClick={() => {
+                setTool("shape");
+                setShape("circle");
+                setIsShapesOpen(false);
+              }}
+            />
+            <ShapeButton
+              icon={<Triangle size={18} />}
+              label="Triangle"
+              active={tool === "shape" && shape === "triangle"}
+              onClick={() => {
+                setTool("shape");
+                setShape("triangle");
+                setIsShapesOpen(false);
+              }}
+            />
+            <ShapeButton
+              icon={<Star size={18} />}
+              label="Star"
+              active={tool === "shape" && shape === "star"}
+              onClick={() => {
+                setTool("shape");
+                setShape("star");
+                setIsShapesOpen(false);
+              }}
+            />
+          </div>
         )}
-        <button
-          onClick={() => setIsAiOpen(true)}
-          className={cn("bg-white hover:bg-gray-50 border border-gray-200 px-4 py-2.5 rounded-xl shadow-md flex items-center gap-2 transition-all duration-200", isAiOpen ? "ring-2 ring-purple-500 text-purple-600" : "text-gray-800")}
-        >
-          <Bot size={18} className={isAiOpen ? "text-purple-600 animate-bounce" : "text-purple-600"} />
-          <span className="text-sm font-bold text-purple-600">AI</span>
-        </button>
-        <button
-          onClick={() => setIsShareModalOpen(true)}
-          className="bg-black hover:bg-gray-800 text-white px-5 py-2.5 rounded-xl shadow-lg flex items-center gap-2 transition-all duration-200"
-        >
-          <Share2 size={18} />
-          <span className="text-sm font-bold">Share</span>
-        </button>
-      </div>
 
-      {/* Core Toolbar - Centered Bottom */}
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-white/95 backdrop-blur-md shadow-2xl border border-gray-200 rounded-2xl p-2 select-none touch-none">
+        {/* Contextual Property Strip (Tier 1) */}
+        <div className="pointer-events-auto flex items-center gap-3 px-3 py-1.5 rounded-md bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant shadow-sm">
+          <div className="flex items-center gap-1.5" aria-label="Stroke colors">
+            {[
+              { hex: "#0037B0", label: "Cobalt ink" },
+              { hex: "#006A61", label: "Teal ink" },
+              { hex: "#1A1B23", label: "Charcoal ink" },
+              { hex: "#BA1A1A", label: "Crimson ink" },
+            ].map((swatch) => (
+              <button
+                key={swatch.hex}
+                type="button"
+                aria-label={swatch.label}
+                onClick={() => setColor(swatch.hex)}
+                className={cn(
+                  "w-4 h-4 rounded-full transition-transform",
+                  color.toLowerCase() === swatch.hex.toLowerCase()
+                    ? "ring-2 ring-light-primary dark:ring-dark-primary ring-offset-2 ring-offset-light-surface-container-lowest dark:ring-offset-dark-surface-container-low scale-110"
+                    : "hover:scale-110"
+                )}
+                style={{ backgroundColor: swatch.hex }}
+              />
+            ))}
+            <div
+              className="relative w-5 h-5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant shadow-sm cursor-pointer ml-1"
+              style={{ backgroundColor: color }}
+              title="Custom color"
+            >
+              <input
+                type="color"
+                value={color}
+                onChange={(e) => setColor(e.target.value)}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              />
+            </div>
+          </div>
 
-        <ToolButton icon={<MousePointer2 size={20} />} label="Select" active={tool === "select"} onClick={() => { setTool("select"); setShape(null); }} />
-        <ToolButton icon={<Pencil size={20} />} label="Brush" active={tool === "brush"} onClick={() => { setTool("brush"); setShape(null); }} />
-        <ToolButton icon={<Eraser size={20} />} label="Eraser" active={tool === "eraser"} onClick={() => { setTool("eraser"); setShape(null); }} />
-        <ToolButton icon={<Type size={20} />} label="Text" active={tool === "text"} onClick={() => { setTool("text"); setShape(null); }} />
-        <ToolButton icon={<StickyNote size={20} />} label="Sticky" active={tool === "sticky"} onClick={() => { setTool("sticky"); setShape(null); }} />
+          <div className="h-4 w-px bg-light-outline-variant dark:bg-dark-outline-variant" />
 
-        <div className="h-8 w-[1px] bg-gray-200 mx-2" />
-
-        <div className="relative group">
-          <ToolButton icon={<Square size={20} />} label="Shapes" active={tool === "shape"} onClick={() => { setTool("shape"); if (!shape) setShape("rectangle"); }} />
-          {/* Using after:absolute inside popup to reliably bridge the hover gap */}
-          <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 hidden group-hover:flex bg-white border border-gray-200 rounded-xl shadow-2xl p-1 gap-1 after:absolute after:h-5 after:w-full after:-bottom-5 after:left-0">
-            <ShapeButton icon={<Square size={18} />} active={shape === "rectangle"} onClick={() => { setTool("shape"); setShape("rectangle"); }} />
-            <ShapeButton icon={<CircleIcon size={18} />} active={shape === "circle"} onClick={() => { setTool("shape"); setShape("circle"); }} />
-            <ShapeButton icon={<Triangle size={18} />} active={shape === "triangle"} onClick={() => { setTool("shape"); setShape("triangle"); }} />
-            <ShapeButton icon={<Star size={18} />} active={shape === "star"} onClick={() => { setTool("shape"); setShape("star"); }} />
+          <div className="flex items-center gap-2">
+            <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Stroke
+            </span>
+            <input
+              type="range"
+              min="1"
+              max="24"
+              value={size}
+              onChange={(e) => setSize(Number(e.target.value))}
+              className="w-20 accent-light-primary dark:accent-dark-primary cursor-pointer h-1.5 bg-light-surface-container-high dark:bg-dark-surface-container-high rounded-full appearance-none outline-none"
+            />
+            <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface tabular-nums w-8">
+              {size}px
+            </span>
           </div>
         </div>
 
-        <div className="relative">
-          <ToolButton icon={<GitBranch size={20} />} label="UML Diagrams" active={tool === "uml"} onClick={() => {
-            if (isUmlPanelOpen) {
+        {/* Primary Tool Dock (Tier 2) */}
+        <nav
+          aria-label="Canvas tools"
+          className="pointer-events-auto flex flex-wrap items-center justify-center gap-1 bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 backdrop-blur-md border border-light-outline-variant dark:border-dark-outline-variant rounded-md p-1.5 shadow-lg"
+        >
+          <ToolButton icon={<MousePointer2 size={18} />} label="Select" active={tool === "select"} onClick={() => { setTool("select"); setShape(null); setIsShapesOpen(false); }} />
+          <ToolButton icon={<Pencil size={18} />} label="Brush" active={tool === "brush"} onClick={() => { setTool("brush"); setShape(null); setIsShapesOpen(false); }} />
+          <ToolButton icon={<Eraser size={18} />} label="Eraser" active={tool === "eraser"} onClick={() => { setTool("eraser"); setShape(null); setIsShapesOpen(false); }} />
+          <ToolButton icon={<Type size={18} />} label="Text" active={tool === "text"} onClick={() => { setTool("text"); setShape(null); setIsShapesOpen(false); }} />
+          <ToolButton icon={<StickyNote size={18} />} label="Sticky" active={tool === "sticky"} onClick={() => { setTool("sticky"); setShape(null); setIsShapesOpen(false); }} />
+
+          <div className="h-5 w-px bg-light-outline-variant dark:bg-dark-outline-variant mx-1" />
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsShapesOpen((prev) => !prev);
               setIsUmlPanelOpen(false);
-              if (tool === "uml") { setTool("brush"); setUmlMode(null); setUmlConfig(null); }
-            } else {
-              setIsUmlPanelOpen(true);
-              setTool("uml");
-            }
-          }} />
-        </div>
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 h-9 rounded font-label text-label-md transition-colors duration-state-change",
+              tool === "shape" || isShapesOpen
+                ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm"
+                : "text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
+            )}
+          >
+            <Square size={16} />
+            <span>Shapes</span>
+          </button>
 
-        <div className="h-8 w-[1px] bg-gray-200 mx-2" />
+          <button
+            type="button"
+            onClick={() => {
+              setIsShapesOpen(false);
+              if (isUmlPanelOpen) {
+                setIsUmlPanelOpen(false);
+                if (tool === "uml") {
+                  setTool("brush");
+                  setUmlMode(null);
+                  setUmlConfig(null);
+                }
+              } else {
+                setIsUmlPanelOpen(true);
+                setTool("uml");
+              }
+            }}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 h-9 rounded font-label text-label-md transition-colors duration-state-change",
+              tool === "uml" || isUmlPanelOpen
+                ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm"
+                : "text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
+            )}
+          >
+            <GitBranch size={16} className={tool === "uml" || isUmlPanelOpen ? "" : "text-light-primary dark:text-dark-primary"} />
+            <span>UML</span>
+          </button>
 
-        <div className="flex items-center gap-4 px-3">
-          <div className="relative w-7 h-7 rounded-full border border-gray-300 shadow-sm cursor-pointer" style={{ backgroundColor: color }}>
-            {/* Removed overflow-hidden and made absolute inset to ensure it's easily clicked everywhere */}
-            <input type="color" value={color} onChange={(e) => setColor(e.target.value)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-          </div>
-          <input type="range" min="1" max="24" value={size} onChange={(e) => setSize(Number(e.target.value))} className="w-24 accent-black cursor-pointer h-1.5 bg-gray-200 rounded-full appearance-none outline-none" />
-        </div>
+          <div className="h-5 w-px bg-light-outline-variant dark:bg-dark-outline-variant mx-1" />
 
-        <div className="h-8 w-[1px] bg-gray-200 mx-2" />
+          <ToolButton icon={<Undo2 size={18} />} label="Undo (Ctrl+Z)" active={false} onClick={undo} />
+          <ToolButton icon={<Redo2 size={18} />} label="Redo (Ctrl+Y)" active={false} onClick={redo} />
 
-        <ToolButton icon={<Undo2 size={20} />} label="Undo (Ctrl+Z)" active={false} onClick={undo} />
-        <ToolButton icon={<Redo2 size={20} />} label="Redo (Ctrl+Y)" active={false} onClick={redo} />
+          <div className="h-5 w-px bg-light-outline-variant dark:bg-dark-outline-variant mx-1" />
 
-        <div className="h-8 w-[1px] bg-gray-200 mx-2" />
+          <button
+            type="button"
+            onClick={clearCanvas}
+            className="inline-flex items-center gap-1 px-2.5 h-9 rounded font-label text-label-md text-light-error dark:text-dark-error hover:bg-light-error-container/50 dark:hover:bg-dark-error-container/40 transition-colors"
+          >
+            Clear
+          </button>
+        </nav>
+      </footer>
 
-        <button onClick={clearCanvas} className="text-sm font-bold text-red-500 hover:text-red-600 hover:bg-red-50 px-4 py-2 rounded-xl transition-colors">
-          Clear
-        </button>
-
-      </div>
-
-      {/* Integrated Chat Drawer - Light Theme */}
-      <div className={cn("absolute top-0 right-0 h-full w-[400px] bg-white border-l border-gray-200 shadow-2xl z-50 flex flex-col transition-transform duration-400 ease-[cubic-bezier(0.16,1,0.3,1)]", drawerOpen ? 'translate-x-0' : 'translate-x-full')}>
-
+      {/* Right Collaboration Drawer (Chat / People) */}
+      <aside
+        className={cn(
+          "fixed top-20 right-6 bottom-28 z-40 w-80 sm:w-96 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant rounded-lg shadow-xl flex flex-col overflow-hidden transition-all duration-surface-enter ease-surface-enter",
+          drawerOpen
+            ? "translate-x-0 opacity-100 pointer-events-auto"
+            : "translate-x-[110%] opacity-0 pointer-events-none"
+        )}
+      >
         {/* Drawer Header */}
-        <div className="h-20 px-6 border-b border-gray-100 flex items-center justify-between shrink-0">
-          <div className="flex gap-6">
-            <button onClick={() => setActiveTab("chat")} className={cn("text-base font-bold transition-colors relative pb-6 top-3.5", activeTab === "chat" ? "text-black" : "text-gray-400 hover:text-gray-600")}>
-              Chat
-              {activeTab === "chat" && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-black rounded-t-full" />}
-            </button>
-            <button onClick={() => setActiveTab("people")} className={cn("text-base font-bold transition-colors relative pb-6 top-3.5 flex items-center gap-2", activeTab === "people" ? "text-black" : "text-gray-400 hover:text-gray-600")}>
-              People <span className="text-xs bg-gray-100 text-gray-800 px-2 py-0.5 rounded-full">{roomUsers.length}</span>
-              {activeTab === "people" && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-black rounded-t-full" />}
-            </button>
-          </div>
-          <button onClick={() => setDrawerOpen(false)} className="text-gray-400 hover:text-black hover:bg-gray-100 p-2 rounded-xl transition-colors">
-            <X size={20} />
+        <div className="px-4 py-3 border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between shrink-0">
+          <h2 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+            Room Collaboration
+          </h2>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Close drawer"
+            className="p-1 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Horizontal Tabs */}
+        <div role="tablist" className="flex border-b border-light-outline-variant dark:border-dark-outline-variant px-2 shrink-0">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "chat"}
+            onClick={() => setActiveTab("chat")}
+            className={cn(
+              "flex-1 py-2.5 px-3 border-b-2 font-label text-label-md transition-colors",
+              activeTab === "chat"
+                ? "border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary"
+                : "border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface"
+            )}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "people"}
+            onClick={() => setActiveTab("people")}
+            className={cn(
+              "flex-1 py-2.5 px-3 border-b-2 font-label text-label-md transition-colors tabular-nums",
+              activeTab === "people"
+                ? "border-light-primary dark:border-dark-primary text-light-primary dark:text-dark-primary"
+                : "border-transparent text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface"
+            )}
+          >
+            People ({roomUsers.length})
           </button>
         </div>
 
         {/* Tab Content */}
-        <div className="flex-1 overflow-hidden relative bg-gray-50/50">
-
+        <div className="flex-1 overflow-hidden relative">
           {/* Chat Tab */}
           <div className={cn("absolute inset-0 flex flex-col transition-opacity duration-200", activeTab === "chat" ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none")}>
-
-            <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
               {messages.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-gray-400 text-sm gap-3">
-                  <MessageSquare size={32} className="opacity-50" />
-                  <p className="font-medium">No messages yet.</p>
+                <div className="h-full flex flex-col items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant text-sm gap-2">
+                  <MessageSquare size={28} className="opacity-50" />
+                  <p className="font-body text-body-sm">No messages yet.</p>
                 </div>
               ) : (
                 messages.map((msg) => {
                   const isMe = msg.sender === username;
                   return (
                     <div key={msg.id} className={cn("flex flex-col max-w-[85%]", isMe ? "ml-auto items-end" : "mr-auto items-start")}>
-                      <div className="flex items-center gap-2 mb-1.5 pr-1">
-                        <span className="text-xs font-bold text-gray-500">{isMe ? "You" : msg.sender}</span>
-                        <span className="text-[10px] font-medium text-gray-400">{format(msg.timestamp, 'HH:mm')}</span>
-                      </div>
-                      <div className={cn("px-4 py-3 rounded-2xl text-[14px] leading-relaxed shadow-sm", isMe ? 'bg-blue-600 text-white rounded-tr-sm' : 'bg-white border border-gray-200 text-gray-900 rounded-tl-sm')}>
+                      <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mb-1 tabular-nums">
+                        {isMe ? "You" : msg.sender} · {format(msg.timestamp, "HH:mm")}
+                      </span>
+                      <div
+                        className={cn(
+                          "px-3.5 py-2.5 rounded-md font-body text-body-sm leading-relaxed",
+                          isMe
+                            ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
+                            : "bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface"
+                        )}
+                      >
                         {msg.text}
                       </div>
                     </div>
@@ -1352,156 +1620,157 @@ export default function Whiteboard() {
               <div ref={messagesEndRef} />
             </div>
 
-            <form onSubmit={sendChatMessage} className="p-5 border-t border-gray-100 bg-white shrink-0">
-              <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 focus-within:border-gray-400 focus-within:bg-white focus-within:shadow-sm rounded-xl pl-4 pr-1.5 py-1.5 transition-all">
-                <input
-                  type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Type a message..."
-                  className="flex-1 bg-transparent border-none focus:outline-none text-[14px] text-black placeholder-gray-400 font-medium"
-                />
-                <button
-                  type="submit"
-                  disabled={!chatInput.trim()}
-                  className="p-2 bg-black text-white rounded-lg hover:bg-gray-800 disabled:opacity-30 disabled:hover:bg-black transition-colors flex items-center justify-center shadow-sm"
-                >
-                  <Send size={16} className="ml-0.5" />
-                </button>
-              </div>
+            <form onSubmit={sendChatMessage} className="p-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-2 shrink-0">
+              <input
+                type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                placeholder="Message room..."
+                className="flex-1 px-3 py-2 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 focus:outline-none focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary"
+              />
+              <button
+                type="submit"
+                disabled={!chatInput.trim()}
+                aria-label="Send message"
+                className="inline-flex items-center justify-center w-9 h-9 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary disabled:opacity-30 transition-colors"
+              >
+                <Send size={15} />
+              </button>
             </form>
           </div>
 
           {/* People Tab */}
-          <div className={cn("absolute inset-0 flex flex-col overflow-y-auto p-6 transition-opacity duration-200", activeTab === "people" ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none")}>
-            <div className="flex items-center gap-2 mb-6 ml-1">
-              <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              <span className="text-xs font-bold text-gray-500 uppercase tracking-widest">Online Now</span>
-            </div>
-            <div className="space-y-3">
-              {roomUsers.map((u) => {
-                const isMe = u.username === username;
-                const isIdle = u.status === "idle";
-                return (
-                  <div key={u.id} className="flex items-center justify-between bg-white border border-gray-100 hover:border-gray-200 shadow-sm p-4 rounded-xl transition-all">
-                    <div className="flex items-center gap-4">
-                      <div className="relative">
-                        <div className={cn("w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold shadow-sm", isMe ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700')}>
-                          {u.username.substring(0, 2).toUpperCase()}
-                        </div>
-                        <div className={cn("absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-[3px] border-white shadow-sm", isIdle ? 'bg-amber-400' : 'bg-green-500')} title={isIdle ? 'Idle' : 'Active'} />
-                      </div>
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-[15px] font-bold text-gray-900">
-                          {u.username} {isMe && <span className="text-gray-400 font-medium text-xs ml-1">(You)</span>}
-                        </span>
-                        <span className="text-xs font-medium text-gray-500">
-                          {isIdle ? 'Away' : 'Active'}
-                        </span>
-                      </div>
+          <div className={cn("absolute inset-0 flex flex-col overflow-y-auto p-4 gap-2.5 transition-opacity duration-200 custom-scrollbar", activeTab === "people" ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none")}>
+            {roomUsers.map((u) => {
+              const isMe = u.username === username;
+              const isIdle = u.status === "idle";
+              return (
+                <div
+                  key={u.id}
+                  className="flex items-center justify-between p-2.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="relative w-8 h-8 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center font-label text-label-sm">
+                      {getInitials(u.username)}
+                      <span
+                        className={cn(
+                          "absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-light-surface-container-low dark:ring-dark-surface-container",
+                          isIdle ? "bg-warning" : "bg-success"
+                        )}
+                      />
                     </div>
+                    <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                      {u.username} {isMe && <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant font-body text-body-sm">(You)</span>}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
+                  <span className={cn("font-label text-label-sm", isIdle ? "text-warning" : "text-light-secondary dark:text-dark-secondary")}>
+                    {isIdle ? "Away" : "Active"}
+                  </span>
+                </div>
+              );
+            })}
           </div>
-
         </div>
-      </div>
+      </aside>
 
       {/* Share Modal */}
       {isShareModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm px-4">
-          <div className="bg-white max-w-md w-full rounded-2xl shadow-2xl overflow-hidden flex flex-col transform transition-all">
-            <div className="px-6 py-4 flex items-center justify-between border-b border-gray-100">
-              <h2 className="text-xl font-bold flex items-center gap-2">
-                <Share2 size={20} className="text-blue-500" /> Share Project
-              </h2>
-              <button onClick={() => setIsShareModalOpen(false)} className="text-gray-400 hover:text-black hover:bg-gray-100 p-2 rounded-xl transition-colors">
-                <X size={20} />
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-light-on-surface/40 backdrop-blur-sm px-4"
+          onClick={() => setIsShareModalOpen(false)}
+        >
+          <article
+            onClick={(e) => e.stopPropagation()}
+            className="bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant max-w-md w-full rounded-lg shadow-xl p-6 flex flex-col gap-4"
+          >
+            <header className="flex items-center justify-between">
+              <div>
+                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                  Share Board
+                </h2>
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Anyone with the link can collaborate in real time
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsShareModalOpen(false)}
+                aria-label="Close modal"
+                className="p-1.5 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors"
+              >
+                <X size={18} />
               </button>
-            </div>
+            </header>
 
-            <div className="p-6 space-y-6 text-left">
-              <div className="space-y-3">
-                <label className="text-sm font-bold text-gray-700 block">Share via Email</label>
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    if (!shareEmail.trim() || shareLoading) return;
-                    setShareLoading(true);
-                    try {
-                      const res = await fetch(`${API_BASE}/api/share-email`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          email: shareEmail.trim(),
-                          link: window.location.href,
-                          senderName: username,
-                        }),
-                      });
-                      const data = await res.json();
-                      if (res.ok) {
-                        setShareEmail("");
-                        setIsShareModalOpen(false);
-                        setToastMessage("Invitation email sent!");
-                      } else {
-                        setToastMessage(data.message || "Failed to send email.");
-                      }
-                    } catch (err) {
-                      setToastMessage("Could not reach the server.");
-                    } finally {
-                      setShareLoading(false);
-                      setTimeout(() => setToastMessage(""), 3000);
-                    }
-                  }}
-                  className="flex gap-2"
-                >
-                  <input
-                    type="email"
-                    required
-                    placeholder="Enter Gmail ID..."
-                    value={shareEmail}
-                    onChange={(e) => setShareEmail(e.target.value)}
-                    className="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all text-sm font-medium text-black placeholder-gray-400"
-                  />
-                  <button
-                    type="submit"
-                    disabled={shareLoading}
-                    className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white px-5 py-2.5 rounded-xl shadow-md font-bold text-sm transition-all duration-200 flex items-center gap-2"
-                  >
-                    {shareLoading ? (
-                      <svg className="animate-spin h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-                    ) : (
-                      <Mail size={16} />
-                    )}
-                    {shareLoading ? "Sending..." : "Send"}
-                  </button>
-                </form>
-              </div>
-
-              <div className="h-px bg-gray-100 w-full" />
-
-              <div className="space-y-3">
-                <label className="text-sm font-bold text-gray-700 block">Get Link</label>
-                <div className="flex gap-2">
-                  <div className="flex-1 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl overflow-hidden text-ellipsis whitespace-nowrap text-sm text-gray-500 font-mono select-all">
-                    {window.location.href}
-                  </div>
-                  <button
-                    onClick={() => {
-                      copyShareLink();
+            <div className="flex flex-col gap-4">
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!shareEmail.trim() || shareLoading) return;
+                  setShareLoading(true);
+                  try {
+                    const res = await fetch(`${API_BASE}/api/share-email`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        email: shareEmail.trim(),
+                        link: window.location.href,
+                        senderName: username,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                      setShareEmail("");
                       setIsShareModalOpen(false);
-                    }}
-                    className="bg-black hover:bg-gray-800 text-white px-5 py-2.5 rounded-xl shadow-md font-bold text-sm transition-all duration-200 flex items-center gap-2"
-                  >
-                    <Copy size={16} /> Copy
-                  </button>
-                </div>
-              </div>
+                      setToastMessage("Invitation email sent!");
+                    } else {
+                      setToastMessage(data.message || "Failed to send email.");
+                    }
+                  } catch {
+                    setToastMessage("Could not reach the server.");
+                  } finally {
+                    setShareLoading(false);
+                    setTimeout(() => setToastMessage(""), 3000);
+                  }
+                }}
+                className="flex items-center gap-2"
+              >
+                <input
+                  type="email"
+                  required
+                  placeholder="teammate@company.com"
+                  value={shareEmail}
+                  onChange={(e) => setShareEmail(e.target.value)}
+                  className="flex-1 px-3 py-2 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:border-light-primary focus-visible:ring-2 focus-visible:ring-light-primary"
+                />
+                <button
+                  type="submit"
+                  disabled={shareLoading}
+                  className="px-4 py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-md hover:bg-light-primary-container disabled:opacity-60 inline-flex items-center gap-1.5"
+                >
+                  <Mail size={15} />
+                  {shareLoading ? "Sending..." : "Send Invite"}
+                </button>
+              </form>
 
+              <div className="flex items-center gap-2 p-2 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                <span className="flex-1 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate select-all">
+                  {window.location.href}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    copyShareLink();
+                    setIsShareModalOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high transition-colors"
+                >
+                  <Copy size={14} />
+                  <span>Copy</span>
+                </button>
+              </div>
             </div>
-          </div>
+          </article>
         </div>
       )}
 
@@ -1542,74 +1811,103 @@ export default function Whiteboard() {
         onClose={() => setUmlClassModal(null)}
       />
 
-      {/* Copy Link Toast (Vercel Style) */}
-      <div className={cn("absolute bottom-8 right-8 bg-black text-white px-5 py-4 rounded-xl shadow-2xl font-bold text-sm transition-all duration-300 z-[60] flex items-center gap-3", toastMessage ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0 pointer-events-none")}>
-        <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center">
-          <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
-        </div>
-        {toastMessage}
-      </div>
-
-      {/* AI Chatbox Overlay */}
-      <div className={cn("absolute bottom-6 right-6 w-[340px] bg-white border border-gray-200 shadow-2xl rounded-2xl flex flex-col transition-all duration-300 z-[100] overflow-hidden origin-bottom-right", isAiOpen ? "h-[450px] opacity-100 scale-100" : "h-0 opacity-0 scale-95 pointer-events-none")}>
-        <div className="bg-purple-600 px-4 py-3 flex items-center justify-between text-white shadow-sm shrink-0">
-          <div className="flex items-center gap-2 font-bold text-sm">
-            <Bot size={18} /> Whiteboard AI
+      {/* Bottom-Right AI Assistant Overlay (Non-colliding) */}
+      <aside
+        className={cn(
+          "fixed bottom-28 right-6 w-80 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl rounded-lg flex flex-col transition-all duration-surface-enter z-[100] overflow-hidden origin-bottom-right",
+          isAiOpen ? "h-[400px] opacity-100 scale-100" : "h-0 opacity-0 scale-95 pointer-events-none"
+        )}
+      >
+        <div className="bg-light-secondary dark:bg-dark-secondary px-4 py-3 flex items-center justify-between text-light-on-secondary dark:text-dark-on-secondary shrink-0">
+          <div className="flex items-center gap-2 font-title text-title-md">
+            <Sparkles size={16} />
+            AI Assistant
           </div>
-          <button onClick={() => setIsAiOpen(false)} className="hover:bg-purple-700 p-1.5 rounded-lg transition-colors text-white">
+          <button
+            type="button"
+            onClick={() => setIsAiOpen(false)}
+            aria-label="Close AI Assistant"
+            className="hover:bg-black/10 p-1 rounded transition-colors"
+          >
             <X size={16} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar bg-slate-50">
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
           {aiMessages.map((msg, i) => (
-            <div key={i} className={cn("max-w-[85%] rounded-2xl px-4 py-2.5 text-sm shadow-sm leading-relaxed", msg.role === "ai" ? "bg-white border border-gray-100 text-gray-800 mr-auto rounded-tl-sm" : "bg-purple-600 text-white ml-auto rounded-tr-sm")}>
+            <div
+              key={i}
+              className={cn(
+                "max-w-[85%] rounded-md px-3.5 py-2.5 font-body text-body-sm leading-relaxed",
+                msg.role === "ai"
+                  ? "bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface mr-auto"
+                  : "bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary ml-auto"
+              )}
+            >
               {msg.text}
             </div>
           ))}
           <div ref={aiMessagesEndRef} />
         </div>
 
-        <form onSubmit={sendAiMessage} className="p-4 border-t border-gray-100 bg-white shrink-0">
-          <div className="flex items-center bg-gray-50 border border-gray-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-purple-500/30 focus-within:bg-white focus-within:border-purple-300 transition-all p-1">
-            <input
-              type="text"
-              className="flex-1 bg-transparent border-none text-[14px] px-3 py-1.5 focus:outline-none placeholder-gray-400 font-medium"
-              placeholder="E.g. change circle to red"
-              value={aiInput}
-              onChange={(e) => setAiInput(e.target.value)}
-            />
-            <button type="submit" disabled={!aiInput.trim()} className="bg-purple-600 hover:bg-purple-700 text-white p-2 rounded-lg transition-colors disabled:opacity-50 disabled:hover:bg-purple-600 shadow-sm flex items-center justify-center">
-              <Send size={15} className="ml-0.5" />
-            </button>
-          </div>
+        <form onSubmit={sendAiMessage} className="p-3 border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-2 shrink-0">
+          <input
+            type="text"
+            className="flex-1 px-3 py-2 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-sm text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 focus:outline-none focus:border-light-secondary focus-visible:ring-2 focus-visible:ring-light-secondary"
+            placeholder="e.g. change circle to red"
+            value={aiInput}
+            onChange={(e) => setAiInput(e.target.value)}
+          />
+          <button
+            type="submit"
+            disabled={!aiInput.trim()}
+            aria-label="Send AI prompt"
+            className="inline-flex items-center justify-center w-9 h-9 rounded bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary disabled:opacity-40 transition-colors"
+          >
+            <Send size={15} />
+          </button>
         </form>
-      </div>
+      </aside>
 
     </div>
   );
 }
 
-// Minimal tool buttons - Light Mode
+// Architectural Studio Tool Buttons
 function ToolButton({ icon, label, active, onClick }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={cn("p-2.5 rounded-xl transition-all duration-200", active ? 'bg-gray-100 text-black shadow-sm' : 'text-gray-500 hover:bg-gray-50 hover:text-black')}
+      aria-label={label}
+      aria-pressed={active}
       title={label}
+      className={cn(
+        "inline-flex items-center justify-center w-9 h-9 rounded transition-colors duration-state-change",
+        active
+          ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm"
+          : "text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface"
+      )}
     >
       {icon}
     </button>
   );
 }
 
-function ShapeButton({ icon, active, onClick }) {
+function ShapeButton({ icon, label, active, onClick }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={cn("p-2 rounded-lg transition-all duration-200", active ? 'bg-gray-100 text-black shadow-sm' : 'text-gray-500 hover:bg-gray-50 hover:text-black')}
+      className={cn(
+        "flex flex-col items-center gap-1 px-3 py-2 rounded transition-colors duration-state-change",
+        active
+          ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary shadow-sm"
+          : "text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
+      )}
     >
       {icon}
+      <span className="font-label text-label-sm">{label}</span>
     </button>
   );
 }
